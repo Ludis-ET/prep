@@ -1,4 +1,4 @@
-// Production server: serves the built app from dist/ and the local API. Offline, localhost only.
+// Production server: serves frontend/dist/ and the local API. Offline, localhost only.
 import http from "node:http";
 import fs from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { handleApi } from "./server/api.mjs";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const DIST = path.join(ROOT, "dist");
+const DIST = path.resolve(ROOT, "../frontend/dist");
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.PORT || 5178);
 const TYPES = {
@@ -18,7 +18,7 @@ const TYPES = {
 };
 
 if (!existsSync(path.join(DIST, "index.html"))) {
-  console.error("dist/ is missing. Run `npm run build` once, then `npm start`.");
+  console.error("frontend/dist/ is missing. Run `npm run build` once, then `npm start`.");
   process.exit(1);
 }
 

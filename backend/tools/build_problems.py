@@ -4,7 +4,7 @@ For each problem: run the reference on its examples (and check the outputs the s
 cross-check against the brute force on random inputs, build 12 hidden tests, and compute named
 edge cases (brute-checked when the brute force finishes within 2 seconds).
 
-Usage: python3 tools/build_problems.py tools/problems_2027.py out.json
+Usage: python3 backend/tools/build_problems.py backend/tools/problems_2027.py out.json
 """
 import importlib.util, inspect, json, random, signal, sys
 

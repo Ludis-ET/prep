@@ -8,10 +8,11 @@ import { fileURLToPath } from "node:url";
 import { createAi } from "./ai.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const PROJECT_ROOT = path.resolve(ROOT, "..");
 const REPOS_DIR = path.join(ROOT, "repos");
 const WORK_DIR = path.join(ROOT, "workspace");
 const RUNNER = path.join(ROOT, "server", "runner.py");
-const handleAi = createAi(ROOT);
+const handleAi = createAi(PROJECT_ROOT);
 
 export const REPOS = {
   "moviedb-search": { dir: "01-moviedb-search", stack: "django", app: "movies", title: "MovieDB: Repair Search" },
@@ -30,9 +31,9 @@ export const REPOS = {
   "support-desk-node": { dir: "node/07-support-desk", stack: "node", app: "tests", title: "Support Desk: Repair Tickets and Replies" },
 };
 const SKIP = new Set(["__pycache__", "db.sqlite3", ".DS_Store", "grader", "node_modules"]);
-const JEST = path.join(ROOT, "node_modules", "jest", "bin", "jest.js");
+const JEST = path.join(PROJECT_ROOT, "node_modules", "jest", "bin", "jest.js");
 // The in-memory MongoDB binary is cached inside the app, so the Node repos work offline.
-const MONGOMS_DIR = path.join(ROOT, "node_modules", ".cache", "mongodb-memory-server");
+const MONGOMS_DIR = path.join(PROJECT_ROOT, "node_modules", ".cache", "mongodb-memory-server");
 
 function pythonBin() {
   const candidates = [

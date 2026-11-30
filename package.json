@@ -5,11 +5,11 @@
   "type": "module",
   "description": "Offline practice app for the Amazon SDE online assessment",
   "scripts": {
-    "start": "node server.mjs --open",
-    "serve": "node server.mjs",
-    "dev": "vite",
-    "build": "vite build",
-    "setup-python": "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+    "start": "node backend/server.mjs --open",
+    "serve": "node backend/server.mjs",
+    "dev": "vite --config frontend/vite.config.js",
+    "build": "vite build --config frontend/vite.config.js",
+    "setup-python": "python3 -m venv backend/.venv && backend/.venv/bin/pip install -r backend/requirements.txt"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",

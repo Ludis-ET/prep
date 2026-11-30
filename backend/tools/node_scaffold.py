@@ -1,6 +1,6 @@
 """Writes the shared scaffolding (identical in every Node repo) into repos/node/<dir>.
 
-    python3 tools/node_scaffold.py 07-support-desk "support-desk"
+    python3 backend/tools/node_scaffold.py 07-support-desk "support-desk"
 
 Repo-specific code (models, routes, controllers, services, README, tests) is written by hand.
 """

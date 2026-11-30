@@ -1,10 +1,10 @@
 """Check every practice repo: the starter code must fail its visible tests,
-and the reference fix in tools/fixed/<repo> must pass visible, grader and edge.
+and the reference fix in backend/tools/fixed/<repo> must pass visible, grader and edge.
 
-Never touches workspace/: each run copies repos/<repo> to a temp folder.
+Never touches backend/workspace/: each run copies backend/repos/<repo> to a temp folder.
 
-    .venv/bin/python tools/verify_repos.py            # all repos
-    .venv/bin/python tools/verify_repos.py 04 07      # repos whose name starts with 04 or 07
+    backend/.venv/bin/python backend/tools/verify_repos.py            # all repos
+    backend/.venv/bin/python backend/tools/verify_repos.py 04 07      # repos whose name starts with 04 or 07
 """
 import os
 import re
@@ -52,7 +52,7 @@ def check(repo, show):
             print(out)
         fix = FIXED / repo.name
         if not fix.is_dir():
-            print("  (no reference fix in tools/fixed: starter checks only)")
+            print("  (no reference fix in backend/tools/fixed: starter checks only)")
             return ok
         shutil.copytree(fix, work, dirs_exist_ok=True)
         for suite in (label, "grader", "edge"):

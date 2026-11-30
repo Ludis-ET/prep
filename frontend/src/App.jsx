@@ -33,7 +33,7 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     const check = () => api.health()
-      .then(h => alive && setEnv(h.ok ? { state: "ok", ...h } : { state: "bad", detail: h.detail || "Django isn't installed in .venv" }))
+      .then(h => alive && setEnv(h.ok ? { state: "ok", ...h } : { state: "bad", detail: h.detail || "Django isn't installed in backend/.venv" }))
       .catch(() => alive && setEnv({ state: "offline" }));
     check();
     const t = setInterval(check, 20000);

@@ -10,8 +10,9 @@ cd ~/Downloads/"New Folder"/oa-prep-app
 ```
 
 It opens http://127.0.0.1:5178 in your browser. You can also double-click `start.sh`: it opens in a terminal window that stays open while the app runs. Stop the app with Ctrl+C in that window, or by closing it. Starting it again restarts a copy that's already running, and `stop.sh` stops one that has no window.
-Everything runs on your machine with no internet: your Python code runs on your real Python 3,
-the Django repos run on the Django installed in `.venv/`, and the fonts and editor are bundled.
+The app is organized into `frontend/` (React/Vite) and `backend/` (local API, Python runner, practice repos and workspace). The root npm scripts and `start.sh` run both together.
+Everything runs on your machine with no internet after setup: your Python code runs on your real Python 3,
+the Django repos run on the Django installed in `backend/.venv/`, and the fonts and editor are bundled.
 
 ## What's inside
 
@@ -30,7 +31,9 @@ the Django repos run on the Django installed in `.venv/`, and the fonts and edit
 ## Good to know
 
 - Progress (solved problems, code, answers) is saved in your browser's local storage for this address.
-- Repo edits are saved in `workspace/`. **Reset repo** (or **Fresh start**) restores the original buggy code.
+- Repo edits are saved in `backend/workspace/`. **Reset repo** (or **Fresh start**) restores the original buggy code.
 - Your code is limited to 12 seconds per run; the time check gets 8 seconds.
-- Checking the content: `python3 tools/verify_node.py` (same check for the Node.js repos, with fixes in `tools/fixed/node/`), `.venv/bin/python tools/verify_repos.py` (each repo's starter fails and its reference fix in `tools/fixed/` passes every suite), `python3 tools/build_problems.py tools/problems_2027.py out.json` (DSA tests cross-checked against a brute force).
-- Developing the app itself: `npm run dev` (hot reload on port 5177), `npm run build` to rebuild `dist/`.
+- Checking the content: `python3 backend/tools/verify_node.py` (same check for the Node.js repos, with fixes in `backend/tools/fixed/node/`), `backend/.venv/bin/python backend/tools/verify_repos.py` (each repo's starter fails and its reference fix in `backend/tools/fixed/` passes every suite), `python3 backend/tools/build_problems.py backend/tools/problems_2027.py out.json` (DSA tests cross-checked against a brute force).
+- Developing the app itself: `npm run dev` (hot reload on port 5177), `npm run build` to rebuild `frontend/dist/`.
+
+The backend remains localhost-only. It runs code submitted in the practice editor, so do not expose it on a public host without adding an isolated execution environment first.

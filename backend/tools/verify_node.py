@@ -1,9 +1,9 @@
 """Check every Node practice repo: the starter must fail some visible tests, and the reference fix in
-tools/fixed/node/<repo> must pass tests/, edge/ and grader/. Runs in a scratch copy inside the app folder
-(.verify/) so the app's node_modules resolve; never touches workspace/.
+backend/tools/fixed/node/<repo> must pass tests/, edge/ and grader/. Runs in a scratch copy inside the app folder
+(.verify/) so the app's node_modules resolve; never touches backend/workspace/.
 
-    python3 tools/verify_node.py            # all Node repos
-    python3 tools/verify_node.py 07 04      # repos whose name starts with 07 or 04
+    python3 backend/tools/verify_node.py            # all Node repos
+    python3 backend/tools/verify_node.py 07 04      # repos whose name starts with 07 or 04
 """
 import json
 import shutil
@@ -13,9 +13,10 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = ROOT.parent
 REPOS = ROOT / "repos" / "node"
 FIXED = Path(__file__).resolve().parent / "fixed" / "node"
-JEST = ROOT / "node_modules" / "jest" / "bin" / "jest.js"
+JEST = PROJECT_ROOT / "node_modules" / "jest" / "bin" / "jest.js"
 SCRATCH = ROOT / ".verify" / "node"
 
 

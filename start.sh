@@ -37,11 +37,11 @@ for pid in $(ss -ltnpH "sport = :$PORT" 2>/dev/null | grep -o 'pid=[0-9]*' | cut
   fi
 done
 
-if [ ! -x .venv/bin/python ]; then
+if [ ! -x backend/.venv/bin/python ]; then
   echo "Setting up the Python environment (needs internet once)..."
-  python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt || pause_on_error "Setting up Python failed (see above)."
+  python3 -m venv backend/.venv && backend/.venv/bin/pip install -q -r backend/requirements.txt || pause_on_error "Setting up Python failed (see above)."
 fi
-if [ ! -f dist/index.html ]; then
+if [ ! -f frontend/dist/index.html ]; then
   npm run build || pause_on_error "Building the app failed (see above)."
 fi
 
@@ -50,7 +50,7 @@ echo "To stop the app: press Ctrl+C here, or close this window."
 echo
 OPEN="--open"
 [ -n "$OAPREP_NO_OPEN" ] && OPEN=""
-node server.mjs $OPEN
+node backend/server.mjs $OPEN
 status=$?
 [ "$status" -ne 0 ] && pause_on_error "The app stopped with an error (code $status). Read the message above."
 exit 0

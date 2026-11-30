@@ -1,9 +1,9 @@
-"""Regenerate the src/data/drills.json entries for repos 04-07 (and the source tags for all).
+"""Regenerate the frontend/src/data/drills.json entries for repos 04-07 (and the source tags for all).
 
 Line numbers are found from anchor text in the starter files, and testOutput is a real run of
 the starter's visible tests in a temp copy (workspace/ is never touched).
 
-    .venv/bin/python tools/build_drills.py
+    backend/.venv/bin/python backend/tools/build_drills.py
 """
 import json
 import re
@@ -19,7 +19,8 @@ from drills_node import NODE, SOURCE as NODE_SOURCE  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 REPOS = ROOT / "repos"
-OUT = ROOT / "src/data/drills.json"
+PROJECT_ROOT = ROOT.parent
+OUT = PROJECT_ROOT / "frontend/src/data/drills.json"
 
 SOURCE = {
     "moviedb-search": {"kind": "2027", "label": "2027 cycle"},
@@ -221,8 +222,8 @@ def jest_output(d):
     shutil.rmtree(work, ignore_errors=True)
     shutil.copytree(REPOS / d["dir"], work)
     try:
-        env = {**os.environ, "FORCE_COLOR": "0", "MONGOMS_DOWNLOAD_DIR": str(ROOT / "node_modules/.cache/mongodb-memory-server")}
-        p = subprocess.run(["node", str(ROOT / "node_modules/jest/bin/jest.js"), "tests/", "--no-watchman"], cwd=work, capture_output=True, text=True, timeout=300, env=env)
+        env = {**os.environ, "FORCE_COLOR": "0", "MONGOMS_DOWNLOAD_DIR": str(PROJECT_ROOT / "node_modules/.cache/mongodb-memory-server")}
+        p = subprocess.run(["node", str(PROJECT_ROOT / "node_modules/jest/bin/jest.js"), "tests/", "--no-watchman"], cwd=work, capture_output=True, text=True, timeout=300, env=env)
         text = (p.stderr + p.stdout).replace(str(work) + "/", "")
         lines = [l for l in text.splitlines() if not re.match(r"\s+at .*(node_modules|node:internal)", l)]
         return re.sub(r"\nTime:\s+[\d.]+ s.*", "", "\n".join(lines)).strip()

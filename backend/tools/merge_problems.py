@@ -1,4 +1,4 @@
-"""Merge verified problem builds into src/data/problems.json and set each problem's cycle label.
+"""Merge verified problem builds into frontend/src/data/problems.json and set each problem's cycle label.
 
 Cycle labels (field "year"):
   2027      reported by intern / new-grad candidates from July 2026 on (the 2027 hiring cycle)

@@ -1,0 +1,10 @@
+node_modules/
+.venv/
+dist/
+.ai-config.json
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+*.log
+.DS_Store

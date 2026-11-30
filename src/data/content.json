@@ -1,0 +1,1301 @@
+{
+ "quick": [
+  {
+   "title": "Search misses obvious matches",
+   "code": "def search(request):\n    q = request.query_params.get(\"q\", \"\")\n    movies = Movie.objects.filter(title=q)\n    return Response(MovieSerializer(movies, many=True).data)",
+   "symptom": "GET ?q=dark returns [] although 'The Dark Knight' exists.",
+   "options": [
+    "Use request.GET instead of query_params",
+    "Use title__icontains=q",
+    "Add .distinct()",
+    "Call .all() before .filter()"
+   ],
+   "answer": 1,
+   "explain": "title=q is an exact, case-sensitive match. Partial, case-insensitive search needs __icontains."
+  },
+  {
+   "title": "Same movie listed twice",
+   "code": "Movie.objects.filter(\n    Q(title__icontains=q) | Q(cast__name__icontains=q)\n).order_by(\"-rating\")",
+   "symptom": "A movie with two matching cast members appears twice.",
+   "options": [
+    "Use & instead of |",
+    "Add .distinct()",
+    "Use select_related(\"cast\")",
+    "Sort by id"
+   ],
+   "answer": 1,
+   "explain": "Filtering across a many-to-many relation joins one row per related match. .distinct() removes the duplicates."
+  },
+  {
+   "title": "Object never shows up",
+   "code": "class CreateNote(APIView):\n    def post(self, request):\n        s = NoteSerializer(data=request.data)\n        s.is_valid(raise_exception=True)\n        return Response(s.data, status=201)",
+   "symptom": "POST returns 201 with the right body, but GET /notes/ is empty.",
+   "options": [
+    "Missing s.save()",
+    "Wrong status code",
+    "Missing permission class",
+    "Should use request.POST"
+   ],
+   "answer": 0,
+   "explain": "is_valid() only validates. serializer.save() calls create() and writes to the database."
+  },
+  {
+   "title": "Other users' data leaks",
+   "code": "def get(self, request, pk):\n    note = get_object_or_404(Note, pk=pk)\n    return Response(NoteSerializer(note).data)",
+   "symptom": "Hidden test: Bob reading Alice's note should get 404, but gets 200.",
+   "options": [
+    "Use Note.objects.get(pk=pk)",
+    "get_object_or_404(Note, pk=pk, owner=request.user)",
+    "Add IsAdminUser",
+    "Return 403 for every request"
+   ],
+   "answer": 1,
+   "explain": "Scope lookups by the requesting user. The README usually says 'not found or not yours → 404'."
+  },
+  {
+   "title": "Wrong status on create",
+   "code": "@api_view([\"POST\"])\ndef create_review(request):\n    ...\n    review = serializer.save(user=request.user)\n    return Response(ReviewSerializer(review).data)",
+   "symptom": "assertEqual(response.status_code, 201) fails: got 200.",
+   "options": [
+    "Response(..., status=status.HTTP_201_CREATED)",
+    "Return serializer.data",
+    "Use JsonResponse",
+    "Add @transaction.atomic"
+   ],
+   "answer": 0,
+   "explain": "Response defaults to 200. Creation endpoints in specs and tests almost always expect 201."
+  },
+  {
+   "title": "Crash adding tags",
+   "code": "task = Task(title=title, owner=user)\ntask.tags.set(tag_ids)\ntask.save()",
+   "symptom": "ValueError: needs to have a value for field \"id\" before this many-to-many relationship can be used.",
+   "options": [
+    "Use task.tags.add(*tag_ids)",
+    "Save the task before touching task.tags",
+    "Make tags nullable",
+    "Run makemigrations"
+   ],
+   "answer": 1,
+   "explain": "Many-to-many rows need the object's primary key, so save first, then set() or add()."
+  },
+  {
+   "title": "500 instead of 404",
+   "code": "def get(self, request, username):\n    profile = Profile.objects.get(user__username=username)\n    ...",
+   "symptom": "Unknown username → test expects 404, gets 500 (DoesNotExist).",
+   "options": [
+    "Wrap in try/except Exception and return 200",
+    "Use get_object_or_404(Profile, user__username=username)",
+    "Use .filter().first() and return the None",
+    "Add a default Profile"
+   ],
+   "answer": 1,
+   "explain": ".get() raises DoesNotExist, which becomes a 500. get_object_or_404 raises Http404, which DRF turns into a 404 response."
+  },
+  {
+   "title": "Newest-first is oldest-first",
+   "code": "notifications = Notification.objects.filter(user=request.user).order_by(\"created_at\")",
+   "symptom": "README: 'newest first'. The test sees the oldest notification at index 0.",
+   "options": [
+    "order_by(\"-created_at\")",
+    "order_by(\"created_at\").reverse() is required",
+    "Use latest()",
+    "Sort in the serializer"
+   ],
+   "answer": 0,
+   "explain": "A leading minus means descending. Add a tie-breaker like \"-id\" when timestamps can be equal."
+  },
+  {
+   "title": "Field silently ignored",
+   "code": "class TaskSerializer(serializers.ModelSerializer):\n    due_date = serializers.DateField(read_only=True)\n    class Meta:\n        model = Task\n        fields = [\"id\", \"title\", \"due_date\"]",
+   "symptom": "POST with due_date returns 201, but due_date is null.",
+   "options": [
+    "read_only=True drops the input; remove it",
+    "DateField needs format=",
+    "Use CharField",
+    "Add due_date to Meta.extra_kwargs"
+   ],
+   "answer": 0,
+   "explain": "read_only fields are ignored on input. Check read_only, write_only, source and required on any field that 'doesn't save'."
+  },
+  {
+   "title": "updated_at never changes",
+   "code": "Task.objects.filter(pk=pk).update(done=True)",
+   "symptom": "updated_at (auto_now=True) stays the same and the post_save signal never fires.",
+   "options": [
+    "queryset.update() skips save(), auto_now and signals; load the object, set the field, call save()",
+    "Use F(\"done\")",
+    "Use bulk_update",
+    "Add db_index"
+   ],
+   "answer": 0,
+   "explain": ".update() is a single SQL UPDATE: no save(), no auto_now, no signals."
+  },
+  {
+   "title": "Route never reached",
+   "code": "urlpatterns = [\n    path(\"items/<str:slug>/\", views.item_detail),\n    path(\"items/featured/\", views.featured),\n]",
+   "symptom": "GET /items/featured/ returns 404 'Item not found'.",
+   "options": [
+    "Swap the order: the specific route goes before the <str:slug> route",
+    "Use re_path",
+    "Add a trailing slash",
+    "Use include()"
+   ],
+   "answer": 0,
+   "explain": "Django uses the first pattern that matches, and <str:slug> matches 'featured'."
+  },
+  {
+   "title": "Inclusive range is exclusive",
+   "code": "if min_price is not None:\n    qs = qs.filter(price__gt=min_price)",
+   "symptom": "README: 'min_price is inclusive'. A product priced exactly at min_price is missing.",
+   "options": [
+    "price__gte",
+    "price__lt",
+    "price__range",
+    "price__exact"
+   ],
+   "answer": 0,
+   "explain": "Boundary bugs are common. Check every gt/gte/lt/lte against the README."
+  },
+  {
+   "title": "Tests pass alone, fail together",
+   "code": "def add_to_cart(item, cart=[]):\n    cart.append(item)\n    return cart",
+   "symptom": "Each test passes alone; running the suite, carts contain items from earlier tests.",
+   "options": [
+    "The default list is created once and shared across calls; use cart=None and create a new list",
+    "Use a tuple",
+    "Add setUp()",
+    "Call cart.clear() at the end"
+   ],
+   "answer": 0,
+   "explain": "Shared module-level or default state leaks between tests. One 2026 candidate hit exactly this pattern, so always run the full suite."
+  },
+  {
+   "title": "Average rounds the wrong way",
+   "code": "def average(scores):\n    return round(sum(scores) / len(scores), 1)\n\naverage([2, 2.5])  # 2.25",
+   "symptom": "README: round half up to one decimal (2.25 → 2.3). Got 2.2.",
+   "options": [
+    "Python's round() uses banker's rounding and binary floats; use Decimal(str(x)).quantize(Decimal(\"0.1\"), ROUND_HALF_UP)",
+    "Use math.ceil",
+    "Use int(x * 10) / 10",
+    "Multiply by 1.0"
+   ],
+   "answer": 0,
+   "explain": "Reported 'Reviews and Ratings' repos require averages 'rounded correctly to one decimal'."
+  },
+  {
+   "title": "Profanity filter too eager",
+   "code": "BANNED = {\"ass\", \"damn\"}\ndef is_clean(text):\n    return not any(w in text.lower() for w in BANNED)",
+   "symptom": "'I loved this classic' is rejected.",
+   "options": [
+    "Match whole words: re.search(rf\"\\b{re.escape(w)}\\b\", text, re.IGNORECASE)",
+    "Use text.split() without lower()",
+    "Remove the word from BANNED",
+    "Use startswith"
+   ],
+   "answer": 0,
+   "explain": "Substring checks match inside other words. The reported rule was 'case-insensitive whole-word matching'."
+  },
+  {
+   "title": "Rate limit off by one",
+   "code": "recent = Review.objects.filter(\n    user=user, created_at__gte=now - timedelta(minutes=1)).count()\nif recent > 3:\n    raise Throttled()",
+   "symptom": "README: at most 3 reviews per minute. The 4th review is accepted.",
+   "options": [
+    "Use recent >= 3",
+    "Use minutes=2",
+    "Use __gt",
+    "Count before saving the 4th"
+   ],
+   "answer": 0,
+   "explain": "With 3 already posted, the 4th must be rejected, so the check is >= 3. Off-by-one in limits is a classic hidden-test target."
+  },
+  {
+   "title": "Admin endpoint open to everyone",
+   "code": "class PublishView(APIView):\n    permission_classes = [IsAuthenticated]\n    def post(self, request, pk): ...",
+   "symptom": "Hidden test: a non-admin user publishing should get 403, but gets 200.",
+   "options": [
+    "permission_classes = [IsAdminUser]",
+    "Check request.user.is_authenticated",
+    "Return 401",
+    "Add authentication_classes"
+   ],
+   "answer": 0,
+   "explain": "IsAdminUser checks is_staff. Re-read who's allowed to do what in the README."
+  },
+  {
+   "title": "Pagination skips the first page",
+   "code": "page = int(request.query_params.get(\"page\", 1))\nitems = qs[page * size:(page + 1) * size]",
+   "symptom": "page=1 returns the second batch of results.",
+   "options": [
+    "qs[(page - 1) * size: page * size]",
+    "Use page + 1",
+    "Use Paginator only",
+    "Sort first"
+   ],
+   "answer": 0,
+   "explain": "1-based pages need (page - 1) * size as the offset."
+  },
+  {
+   "title": "Validation error becomes 500",
+   "code": "s = OrderSerializer(data=request.data)\ns.is_valid()\norder = s.save()",
+   "symptom": "Invalid input gives 500 (AssertionError) instead of 400.",
+   "options": [
+    "s.is_valid(raise_exception=True)",
+    "Catch Exception",
+    "Use partial=True",
+    "Validate in the model"
+   ],
+   "answer": 0,
+   "explain": "raise_exception=True makes DRF return a 400 with the field errors automatically."
+  },
+  {
+   "title": "Query param is a string",
+   "code": "limit = request.query_params.get(\"limit\", 10)\nresults = qs[:limit]",
+   "symptom": "TypeError: slice indices must be integers when ?limit=5 is sent.",
+   "options": [
+    "int(request.query_params.get(\"limit\", 10)), and return 400 on ValueError",
+    "Use request.data",
+    "Use float()",
+    "Use str()"
+   ],
+   "answer": 0,
+   "explain": "Query parameters always arrive as strings. Convert them and validate."
+  },
+  {
+   "title": "N+1 query slowdown under load",
+   "code": "for order in Order.objects.filter(customer=user):\n    items = [item.product.name for item in order.items.all()]",
+   "symptom": "Performance test times out with 500 orders (over 1000 database queries executed).",
+   "options": [
+    "Use Order.objects.filter(...).prefetch_related('items__product')",
+    "Use select_related('customer')",
+    "Add db_index=True to items",
+    "Use order.items.iterator()"
+   ],
+   "answer": 0,
+   "explain": "Accessing foreign keys across two hops in a loop triggers N+1 queries. prefetch_related('items__product') fetches orders, items, and products in just 3 SQL queries total."
+  },
+  {
+   "title": "Inventory negative stock race condition",
+   "code": "product = Product.objects.get(id=product_id)\nif product.stock >= qty:\n    product.stock -= qty\n    product.save()",
+   "symptom": "Concurrent purchases cause product.stock to fall below zero (-3).",
+   "options": [
+    "Use F() expressions: Product.objects.filter(id=product_id, stock__gte=qty).update(stock=F('stock') - qty)",
+    "Add @transaction.atomic alone",
+    "Add stock = models.PositiveIntegerField()",
+    "Catch IntegrityError"
+   ],
+   "answer": 0,
+   "explain": "Two requests can both read stock = 1 and both save stock − qty. A single conditional UPDATE (filter(id=..., stock__gte=qty).update(stock=F('stock') - qty)) checks and decrements in one SQL statement, so the database serializes it; the returned row count (0 or 1) tells you whether the purchase succeeded. @transaction.atomic alone doesn't stop the read-then-write race."
+  },
+  {
+   "title": "Timezone naive datetime comparison error",
+   "code": "from datetime import datetime\ndef get_active_coupons():\n    return Coupon.objects.filter(expires_at__gt=datetime.now())",
+   "symptom": "RuntimeWarning: DateTimeField received a naive datetime while time zone support is active.",
+   "options": [
+    "from django.utils import timezone; timezone.now()",
+    "datetime.utcnow()",
+    "datetime.now().astimezone()",
+    "Coupon.objects.filter(expires_at__isnull=False)"
+   ],
+   "answer": 0,
+   "explain": "When USE_TZ=True, Django requires timezone-aware datetimes. django.utils.timezone.now() returns the current aware UTC datetime."
+  }
+ ],
+ "lp": [
+  [
+   "Customer Obsession",
+   "Start from the customer and work backwards.",
+   "You choose the fix that stops wrong delivery dates over a nicer refactor."
+  ],
+  [
+   "Ownership",
+   "Act for the whole company and the long term; never say 'that's not my job'.",
+   "You find a bug in another team's service, report it with data and help fix it."
+  ],
+  [
+   "Invent and Simplify",
+   "Look for simpler ways to do things.",
+   "Replace a fragile custom scheduler with a managed service."
+  ],
+  [
+   "Are Right, A Lot",
+   "Good judgment; seek views that challenge your own.",
+   "Test your hypothesis against logs before rolling out a fix."
+  ],
+  [
+   "Learn and Be Curious",
+   "Keep learning and exploring.",
+   "Pick up Django for the repo task instead of avoiding it."
+  ],
+  [
+   "Hire and Develop the Best",
+   "Raise the bar and coach others.",
+   "Turn repeated questions from a new hire into an onboarding doc."
+  ],
+  [
+   "Insist on the Highest Standards",
+   "Keep raising the bar; fix problems so they stay fixed.",
+   "Ask for tests on the pricing branch before merging."
+  ],
+  [
+   "Think Big",
+   "Set a bold direction.",
+   "Design the camera-message schema so 10x more vendors can join later."
+  ],
+  [
+   "Bias for Action",
+   "Speed matters; many decisions are reversible.",
+   "Roll back a bad deploy now and investigate after."
+  ],
+  [
+   "Frugality",
+   "Do more with less.",
+   "Reuse existing infrastructure rather than buying or building new."
+  ],
+  [
+   "Earn Trust",
+   "Listen, speak candidly, admit mistakes.",
+   "Tell stakeholders about a slip early, with options."
+  ],
+  [
+   "Dive Deep",
+   "Stay connected to the details; audit often.",
+   "Check p99 by region when customers complain and the dashboard looks fine."
+  ],
+  [
+   "Have Backbone; Disagree and Commit",
+   "Challenge respectfully, then commit fully.",
+   "Present data against a design, then build the chosen one wholeheartedly."
+  ],
+  [
+   "Deliver Results",
+   "Deliver the key inputs on time with the right quality.",
+   "Cut scope behind a feature flag to hit the date without cutting quality."
+  ],
+  [
+   "Strive to be Earth's Best Employer",
+   "Make work safer, fairer and more empowering.",
+   "Make sure the on-call load is shared fairly."
+  ],
+  [
+   "Success and Scale Bring Broad Responsibility",
+   "Consider your wider impact.",
+   "Rotate a leaked credential immediately, even though it isn't your code."
+  ]
+ ],
+ "sim": [
+  {
+   "title": "Two urgent things at once",
+   "kind": "Inbox",
+   "context": "You're two days from a sprint deadline on a checkout-latency feature. A teammate messages you: \"Seeing about 2% of orders show the wrong delivery date since this morning. Not sure whose area this is.\" Your manager is in meetings all day.",
+   "question": "What do you do?",
+   "options": [
+    [
+     "Keep working on your feature and file the bug for next sprint.",
+     1,
+     "Ignores live customer impact."
+    ],
+    [
+     "Confirm the impact from logs, alert the owning team and on-call with the data, loop in your manager by message, help fix it if it's in your area, and then re-plan your feature.",
+     5,
+     "Customer first, owns it, communicates with data, keeps everyone informed."
+    ],
+    [
+     "Quietly fix it yourself so nobody questions your deadline.",
+     2,
+     "Good intent, but hiding work and skipping the owners erodes trust and risks conflicting fixes."
+    ],
+    [
+     "Tell the teammate it isn't your component.",
+     1,
+     "Avoids ownership."
+    ]
+   ],
+   "lps": [
+    "Customer Obsession",
+    "Ownership",
+    "Earn Trust"
+   ]
+  },
+  {
+   "title": "Read the logs",
+   "kind": "Logs",
+   "context": "12:01:07 INFO  OrderService      POST /orders 201 (183ms)\n12:01:09 WARN  InventoryClient   timeout after 2000ms (attempt 1/3)\n12:01:11 WARN  InventoryClient   timeout after 2000ms (attempt 2/3)\n12:01:13 ERROR InventoryClient   timeout after 2000ms (attempt 3/3)\n12:01:13 ERROR OrderService      POST /orders 500 (6012ms)\n12:01:14 INFO  InventoryService  GC pause 4.1s",
+   "question": "What's the most likely cause, and the best next step?",
+   "options": [
+    [
+     "OrderService has a bug in POST /orders; roll back its last deploy.",
+     2,
+     "The 500 is a symptom; the logs point downstream."
+    ],
+    [
+     "InventoryService is stalling on long GC pauses, and three 2-second retries make each order wait about 6 s. Investigate Inventory's memory/GC, and add a circuit breaker or fallback in the client.",
+     5,
+     "Reads the evidence across services and fixes both the cause and the blast radius."
+    ],
+    [
+     "Raise the client timeout to 10 s so requests stop failing.",
+     2,
+     "Hides the problem and makes latency worse."
+    ],
+    [
+     "The network is flaky; ignore it since retries exist.",
+     1,
+     "No evidence for that, and the retries are already failing."
+    ]
+   ],
+   "lps": [
+    "Dive Deep",
+    "Are Right, A Lot"
+   ]
+  },
+  {
+   "title": "Camera messages: format changes",
+   "kind": "Design",
+   "context": "Your team ingests messages from 40,000 traffic cameras made by several vendors. Last week a vendor renamed a field and a downstream consumer crashed. A new vendor now wants to add extra fields. (Based on a reported Nov 2026 simulation about format standards, versioning, error handling and monitoring.)",
+   "question": "Which approach is most effective?",
+   "options": [
+    [
+     "Define a versioned schema (a version field plus JSON Schema or Avro), validate at ingestion, allow only backward-compatible changes, and route invalid messages to a dead-letter queue with an alarm.",
+     5,
+     "Standards plus safe evolution plus visibility."
+    ],
+    [
+     "Ask vendors to email the team before changing formats.",
+     2,
+     "Relies on memory, with no enforcement."
+    ],
+    [
+     "Let each consumer parse whatever arrives and catch exceptions.",
+     1,
+     "Pushes the failure onto every consumer."
+    ],
+    [
+     "Freeze the format permanently and reject the new fields.",
+     2,
+     "Safe but blocks the business; versioning solves both."
+    ]
+   ],
+   "lps": [
+    "Insist on the Highest Standards",
+    "Think Big"
+   ]
+  },
+  {
+   "title": "Camera messages: huge payloads",
+   "kind": "Design",
+   "context": "Some cameras now attach 30 MB video clips. Your queue's maximum message size is 256 KB.",
+   "question": "Best way to handle the large messages?",
+   "options": [
+    [
+     "Store the clip in object storage (e.g. S3) and send a small message with a pointer and metadata (the claim-check pattern).",
+     5,
+     "Simple, cheap and standard."
+    ],
+    [
+     "Split each clip into more than 120 chunks, send them through the queue, and reassemble downstream.",
+     3,
+     "Works, but adds ordering and reassembly complexity and cost."
+    ],
+    [
+     "Ask the platform team to raise the queue limit to 50 MB.",
+     1,
+     "Usually impossible, and it hurts everyone sharing the queue."
+    ],
+    [
+     "Compress clips and drop any that are still too large.",
+     2,
+     "Loses customer data."
+    ]
+   ],
+   "lps": [
+    "Invent and Simplify",
+    "Frugality"
+   ]
+  },
+  {
+   "title": "Camera messages: lost events",
+   "kind": "Design",
+   "context": "Consumers occasionally crash mid-processing, and some camera events are never processed.",
+   "question": "What should the pipeline do?",
+   "options": [
+    [
+     "Process idempotently, acknowledge or delete only after success, retry with exponential backoff, send messages that fail N times to a dead-letter queue with an alarm, and keep retention long enough to replay.",
+     5,
+     "Covers at-least-once delivery properly."
+    ],
+    [
+     "Acknowledge each message as soon as it's received so it's never delivered twice.",
+     1,
+     "That's exactly how messages get lost."
+    ],
+    [
+     "Add more consumer instances.",
+     2,
+     "More capacity doesn't fix crash-time loss."
+    ],
+    [
+     "Turn on a dead-letter queue; no alarm needed because the DLQ stores the messages.",
+     3,
+     "Helps, but nobody notices failures piling up."
+    ]
+   ],
+   "lps": [
+    "Ownership",
+    "Insist on the Highest Standards"
+   ]
+  },
+  {
+   "title": "Is the pipeline healthy?",
+   "kind": "Monitoring",
+   "context": "Your manager asks you to set up the dashboard and alarms for the camera ingestion pipeline.",
+   "question": "Which set of metrics is most useful?",
+   "options": [
+    [
+     "Age of the oldest queued message, DLQ depth, processing error rate, and p99 end-to-end latency, with alarms on each.",
+     5,
+     "Measures what customers feel and what breaks."
+    ],
+    [
+     "CPU and memory of the consumer hosts.",
+     2,
+     "Useful, but it doesn't show backlog or data loss."
+    ],
+    [
+     "Number of deployments per week.",
+     1,
+     "Not a health signal."
+    ],
+    [
+     "Average processing latency only.",
+     3,
+     "Averages hide the tail and say nothing about backlog or failures."
+    ]
+   ],
+   "lps": [
+    "Dive Deep",
+    "Customer Obsession"
+   ]
+  },
+  {
+   "title": "PR without tests",
+   "kind": "Code review",
+   "context": "A teammate's PR for tonight's release adds a new pricing branch with no tests. They say they'll add tests next sprint.",
+   "question": "What do you do?",
+   "options": [
+    [
+     "Approve it; the release matters most.",
+     1,
+     "Pricing bugs hit customers and revenue."
+    ],
+    [
+     "Ask for tests on the pricing branch before merging and offer to pair on them now. If the date is at risk, discuss shipping it behind a feature flag (off) with the team.",
+     5,
+     "High standards and delivery, handled collaboratively."
+    ],
+    [
+     "Block it and escalate to the manager right away.",
+     2,
+     "Escalating before talking to the author hurts trust."
+    ],
+    [
+     "Approve, then write the tests later yourself without telling them.",
+     2,
+     "Ships risk now and skips the conversation."
+    ]
+   ],
+   "lps": [
+    "Insist on the Highest Standards",
+    "Earn Trust",
+    "Deliver Results"
+   ]
+  },
+  {
+   "title": "2 a.m. error spike",
+   "kind": "On-call",
+   "context": "You're on call. The error rate jumped from 0.1% to 8% about 20 minutes after your team's deploy. The root cause is unknown.",
+   "question": "First move?",
+   "options": [
+    [
+     "Roll back the deploy, confirm the metrics recover, then investigate and write a post-incident review.",
+     5,
+     "A reversible decision taken quickly to protect customers; learning follows."
+    ],
+    [
+     "Debug in production until you find the root cause, then fix forward.",
+     2,
+     "Customers suffer while you debug."
+    ],
+    [
+     "Wait 30 minutes to see if it resolves.",
+     1,
+     "No action at 8% errors."
+    ],
+    [
+     "Page the whole team and wait for consensus.",
+     2,
+     "Escalating is fine, but mitigation shouldn't wait for it."
+    ]
+   ],
+   "lps": [
+    "Customer Obsession",
+    "Bias for Action",
+    "Ownership"
+   ]
+  },
+  {
+   "title": "'Make search better'",
+   "kind": "Ambiguity",
+   "context": "A product manager asks you to \"make search better by Friday\" and gives no other details.",
+   "question": "Best response?",
+   "options": [
+    [
+     "Ask what customer problem they mean and how success will be measured, check the search logs for top failing queries, and propose a scoped change with a measurable goal.",
+     5,
+     "Works backwards from the customer, with data, and moves fast."
+    ],
+    [
+     "Start rewriting the ranking algorithm.",
+     2,
+     "Big effort with no evidence it's the problem."
+    ],
+    [
+     "Wait until the PM writes a full spec.",
+     1,
+     "Passive in the face of ambiguity."
+    ],
+    [
+     "Add the three features you personally think are missing.",
+     2,
+     "Opinion, not customer data."
+    ]
+   ],
+   "lps": [
+    "Customer Obsession",
+    "Dive Deep",
+    "Bias for Action"
+   ]
+  },
+  {
+   "title": "You'll be a week late",
+   "kind": "Delivery",
+   "context": "Halfway through a project you discover a dependency that will delay your feature by about one week.",
+   "question": "What do you do?",
+   "options": [
+    [
+     "Tell your manager and stakeholders now, explain why, and offer options: cut scope, phase the launch, or move the date.",
+     5,
+     "Early, transparent, solution-focused."
+    ],
+    [
+     "Work nights and weekends and say nothing unless you fail.",
+     2,
+     "Hides risk; plans can't adjust."
+    ],
+    [
+     "Ship on time with the dependency mocked and known bugs.",
+     1,
+     "Ships a broken experience."
+    ],
+    [
+     "Tell stakeholders the day before the deadline.",
+     1,
+     "Too late for anyone to react."
+    ]
+   ],
+   "lps": [
+    "Earn Trust",
+    "Deliver Results",
+    "Ownership"
+   ]
+  },
+  {
+   "title": "You disagree with a senior engineer",
+   "kind": "Team",
+   "context": "A senior engineer wants a new microservice. You think a module inside the existing service would be simpler and cheaper. The team decides tomorrow.",
+   "question": "What do you do?",
+   "options": [
+    [
+     "Write a short comparison (latency, cost, operational load, timeline) and present it. If the team chooses the microservice, commit fully.",
+     5,
+     "Backbone with data, then commitment."
+    ],
+    [
+     "Stay quiet; they're more senior.",
+     1,
+     "No backbone."
+    ],
+    [
+     "Keep arguing after the decision and build your version on the side.",
+     1,
+     "Doesn't commit."
+    ],
+    [
+     "Ask the manager privately to overrule them.",
+     2,
+     "Goes around the team instead of making the case."
+    ]
+   ],
+   "lps": [
+    "Have Backbone; Disagree and Commit",
+    "Frugality"
+   ]
+  },
+  {
+   "title": "Secret in the repo",
+   "kind": "Security",
+   "context": "While fixing a bug, you find a cloud access key hard-coded in a config file in a shared repository.",
+   "question": "What do you do?",
+   "options": [
+    [
+     "Report it to the owner or security immediately, get the key revoked and rotated, remove it from the code and history, and move it to a secrets manager.",
+     5,
+     "Treats it as the incident it is."
+    ],
+    [
+     "Delete the line in your PR and move on.",
+     2,
+     "The key is still valid and still in the history."
+    ],
+    [
+     "Bring it up at the next retro.",
+     1,
+     "Far too slow."
+    ],
+    [
+     "Leave it; it isn't your code.",
+     1,
+     "Not ownership."
+    ]
+   ],
+   "lps": [
+    "Ownership",
+    "Success and Scale Bring Broad Responsibility"
+   ]
+  },
+  {
+   "title": "AI-written code nobody understands",
+   "kind": "Code review",
+   "context": "A teammate's PR includes a large block generated by an AI assistant. It passes the tests, but they can't explain part of it. (A 2026 onsite also asked how you verify AI output.)",
+   "question": "Best response?",
+   "options": [
+    [
+     "Ask them to walk through the logic, add edge-case tests, and simplify the parts nobody can explain before merging.",
+     5,
+     "Treats AI output like any other code: understood, tested, maintainable."
+    ],
+    [
+     "Approve: the tests pass.",
+     2,
+     "Passing tests aren't the same as correct, maintainable code."
+    ],
+    [
+     "Reject all AI-generated code as policy.",
+     2,
+     "Blanket rules throw away real productivity."
+    ],
+    [
+     "Silently rewrite it yourself.",
+     2,
+     "Doesn't help your teammate grow and duplicates work."
+    ]
+   ],
+   "lps": [
+    "Insist on the Highest Standards",
+    "Learn and Be Curious",
+    "Hire and Develop the Best"
+   ]
+  },
+  {
+   "title": "Nightly report job",
+   "kind": "Design",
+   "context": "You need to run a reporting job every night at 2 a.m. Your company already operates a managed scheduler service.",
+   "question": "Most effective choice?",
+   "options": [
+    [
+     "Use the managed scheduler to trigger the job, with retries and an alarm on failure.",
+     5,
+     "Simple, frugal and observable."
+    ],
+    [
+     "Build a custom distributed scheduler for future flexibility.",
+     2,
+     "Over-engineered for the need."
+    ],
+    [
+     "Run cron on one server you SSH into.",
+     2,
+     "A single point of failure with no visibility."
+    ],
+    [
+     "Have someone run the report by hand each morning.",
+     1,
+     "Doesn't scale and is error-prone."
+    ]
+   ],
+   "lps": [
+    "Frugality",
+    "Invent and Simplify"
+   ]
+  },
+  {
+   "title": "Dashboard says fine; customers say slow",
+   "kind": "Data",
+   "context": "Median (p50) checkout latency looks normal, but support tickets about a slow checkout doubled this week.",
+   "question": "What do you do?",
+   "options": [
+    [
+     "Break latency down by percentile (p99, p99.9), region and device, trace the slow requests, and compare with the tickets.",
+     5,
+     "When the anecdote and the metric disagree, dig into the details."
+    ],
+    [
+     "Trust the dashboard and close the tickets.",
+     1,
+     "Dismisses customers."
+    ],
+    [
+     "Add caching everywhere.",
+     2,
+     "A solution before a diagnosis."
+    ],
+    [
+     "Ask customers to retry.",
+     1,
+     "Pushes the problem onto customers."
+    ]
+   ],
+   "lps": [
+    "Dive Deep",
+    "Customer Obsession"
+   ]
+  },
+  {
+   "title": "New teammate keeps asking",
+   "kind": "Team",
+   "context": "A new teammate asks you the same environment-setup questions several times a week, and it's slowing you down.",
+   "question": "Best approach?",
+   "options": [
+    [
+     "Help them now, then write or fix the onboarding doc together so the next person doesn't hit the same problems.",
+     5,
+     "Develops people and fixes the root cause."
+    ],
+    [
+     "Tell them to figure it out.",
+     1,
+     "Not supportive."
+    ],
+    [
+     "Keep answering each time.",
+     3,
+     "Kind, but it doesn't scale."
+    ],
+    [
+     "Ask your manager to assign them a different buddy.",
+     1,
+     "Avoids the problem."
+    ]
+   ],
+   "lps": [
+    "Hire and Develop the Best",
+    "Invent and Simplify",
+    "Earn Trust"
+   ]
+  },
+  {
+   "title": "Vague 'improve performance' request",
+   "kind": "Ambiguity",
+   "context": "Your manager says: 'Checkout is slow — improve performance before Q1.' No metric, no scope and no data are given. You have two weeks.",
+   "question": "What do you do?",
+   "options": [
+    [
+     "Start optimising the first bottleneck you can find in the code.",
+     2,
+     "Without a baseline you don't know if the change matters or if you're fixing the wrong thing."
+    ],
+    [
+     "Clarify the success metric with your manager (e.g., 'reduce p99 checkout latency from 4 s to under 2 s'), instrument traces to find the real bottleneck, fix the highest-impact issue, and report the before/after numbers.",
+     5,
+     "Works backwards from the customer, with data, and delivers measurable results."
+    ],
+    [
+     "Wait for a formal requirements document before touching anything.",
+     1,
+     "Passive; two weeks will pass with nothing shipped."
+    ],
+    [
+     "Rewrite the entire checkout service in a faster language.",
+     1,
+     "Way too risky and slow for a two-week window; the problem isn't diagnosed yet."
+    ]
+   ],
+   "lps": [
+    "Customer Obsession",
+    "Dive Deep",
+    "Bias for Action"
+   ]
+  },
+  {
+   "title": "Cascade after a dependency change",
+   "kind": "On-call",
+   "context": "You're on-call. At 11 p.m., the recommendations service error rate spikes to 15%. Logs show it started 10 minutes after the catalog team deployed a schema change. The catalog team is offline.",
+   "question": "What is your first move?",
+   "options": [
+    [
+     "Wait until the catalog team is online to explain the schema change.",
+     1,
+     "Customers are failing NOW. Waiting until morning is not acceptable."
+    ],
+    [
+     "Roll back the catalog deploy (or toggle a feature flag to route recommendations around it), confirm the error rate recovers, page the catalog on-call, and begin a post-incident review.",
+     5,
+     "Mitigation first, then communication, then root-cause analysis."
+    ],
+    [
+     "Restart the recommendations service repeatedly until the error clears.",
+     2,
+     "Doesn't address the root cause and wastes time."
+    ],
+    [
+     "Push a hotfix to recommendations without coordinating, hoping it covers the schema mismatch.",
+     2,
+     "Uncoordinated production changes at 11 p.m. risk making the incident worse."
+    ]
+   ],
+   "lps": [
+    "Customer Obsession",
+    "Ownership",
+    "Bias for Action"
+   ]
+  },
+  {
+   "title": "Marcus vs Sarah: Latency vs Sprint Specs",
+   "kind": "Inbox",
+   "context": "Your manager Marcus emails that checkout service latency spiked after yesterday's deployment and he has an executive review in 2 hours. Simultaneously, Sarah (Frontend SDE) IMs: \"Hey, are the API specs ready? If I don't get them by noon, our sprint timeline slips.\"",
+   "question": "Which action should you take first?",
+   "options": [
+    [
+     "Tell Sarah to wait until tomorrow because you must prioritize Marcus's executive latency investigation.",
+     1,
+     "Blocks a teammate's critical sprint commitment completely without offering a bridge."
+    ],
+    [
+     "Send Sarah the current draft API specs immediately so she is unblocked, then pivot full attention to analyzing the latency logs and metrics to deliver a root-cause summary for Marcus.",
+     5,
+     "Exemplifies Bias for Action and Ownership. Resolves teammate blocker quickly while thoroughly diving deep into the production metrics."
+    ],
+    [
+     "Ignore the latency spike since Marcus called it minor, and spend the next two hours perfecting the API specs for Sarah.",
+     1,
+     "Ignores system health metrics and customer impact (violates Customer Obsession and Dive Deep)."
+    ],
+    [
+     "Escalate back to Marcus asking him to decide whether Sarah or his review is more important.",
+     2,
+     "Passes the buck and lacks personal ownership."
+    ]
+   ],
+   "lps": [
+    "Customer Obsession",
+    "Ownership",
+    "Bias for Action",
+    "Dive Deep"
+   ]
+  },
+  {
+   "title": "Canary Deployment & 45% p99 Regression",
+   "kind": "Metrics",
+   "context": "A 10% canary deployment of the new recommendation service was deployed. Marketing wants to ramp to 100% immediately for a live promotional campaign. However, telemetry shows p99 latency increased by 45% and 5xx errors rose from 0.01% to 0.8% on the canary fleet.",
+   "question": "What is the most appropriate action?",
+   "options": [
+    [
+     "Approve 100% rollout to meet the marketing promotion, planning to optimize p99 latency next sprint.",
+     1,
+     "Sacrifices customer experience and production reliability for a calendar date."
+    ],
+    [
+     "Halt rollout, keep or roll back the canary to protect users, share the exact latency/error graphs with marketing and management, and deep-dive into traces to fix the bottleneck before widening deployment.",
+     5,
+     "Protects customers first (Customer Obsession), insists on highest standards, and communicates transparently with data."
+    ],
+    [
+     "Double server capacity to brute-force latency down without investigating the regression.",
+     2,
+     "Wasteful (violates Frugality) and masks the underlying performance defect."
+    ],
+    [
+     "Privately disable telemetry alerts so the promotion proceeds smoothly.",
+     1,
+     "Severely violates Earn Trust and customer safety."
+    ]
+   ],
+   "lps": [
+    "Customer Obsession",
+    "Insist on the Highest Standards",
+    "Dive Deep"
+   ]
+  },
+  {
+   "title": "Pre-Deadline Testing Pushback",
+   "kind": "Team Chat",
+   "context": "Two hours before Friday code freeze, a peer asks you to approve their pull request that contains complex database query changes. When you notice no unit or integration tests were added, they explain: \"The launch is Monday morning. I'll write the tests first thing next week, please approve now.\"",
+   "question": "How do you respond?",
+   "options": [
+    [
+     "Approve the PR immediately to maintain team harmony and avoid missing the release deadline.",
+     1,
+     "Compromises quality standards and risks severe customer outages."
+    ],
+    [
+     "Politely explain that untested database logic carries high risk for customer regressions, offer to spend 30 minutes pairing right now to write the essential regression tests, and agree that if tests can't be written in time, the release should roll out safely on Monday afternoon.",
+     5,
+     "Insists on Highest Standards, demonstrates Backbone with constructive ownership, and Earns Trust."
+    ],
+    [
+     "Reject the PR without commenting and report the peer to the manager for cutting corners.",
+     1,
+     "Destructive to team trust (violates Earn Trust)."
+    ],
+    [
+     "Write all the tests for them yourself while they take the weekend off.",
+     2,
+     "Enables bad engineering practices and lacks proper team accountability."
+    ]
+   ],
+   "lps": [
+    "Insist on the Highest Standards",
+    "Earn Trust",
+    "Have Backbone; Disagree and Commit"
+   ]
+  },
+  {
+   "title": "Third-Party Verification Timeout (Circuit Breaker)",
+   "kind": "Architecture",
+   "context": "During peak prime traffic, an external third-party address verification API is throwing intermittent 504 timeouts (3-second delays), causing 15% of checkout attempts to fail or stall.",
+   "question": "What architectural decision should you implement?",
+   "options": [
+    [
+     "Increase timeout to 30 seconds so all calls eventually succeed.",
+     1,
+     "Exhausts connection pools and crashes the frontend with cascading timeouts."
+    ],
+    [
+     "Implement an asynchronous fallback with a circuit breaker: if the vendor API times out or trips the error threshold, log the unverified address for asynchronous verification post-purchase and allow checkout to proceed smoothly for the customer.",
+     5,
+     "Prioritizes customer experience and checkout completion, prevents cascading failure, and maintains resilient system design."
+    ],
+    [
+     "Completely block all checkout requests until the vendor confirms their service is 100% restored.",
+     1,
+     "Causes total outage for customers and severe revenue loss."
+    ],
+    [
+     "Retry the vendor call in a tight synchronous loop until it answers.",
+     1,
+     "Throttles the failing vendor even harder and magnifies latency for shoppers."
+    ]
+   ],
+   "lps": [
+    "Customer Obsession",
+    "Bias for Action",
+    "Invent and Simplify"
+   ]
+  }
+ ],
+ "style": [
+  {
+   "type": "likert",
+   "text": "I would rather deliver a good solution now than a perfect solution much later.",
+   "lean": "agree",
+   "lp": "Bias for Action · Deliver Results",
+   "note": "Except where a decision is hard to reverse, or safety and security are at stake."
+  },
+  {
+   "type": "likert",
+   "text": "When I notice a problem outside my area, I leave it to the team that owns it.",
+   "lean": "disagree",
+   "lp": "Ownership",
+   "note": "Owners raise the problem and help, even when the fix belongs to someone else."
+  },
+  {
+   "type": "likert",
+   "text": "Before building something, I make sure I understand the customer's actual problem.",
+   "lean": "agree",
+   "lp": "Customer Obsession",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "I prefer to follow established processes even when they slow things down.",
+   "lean": "disagree",
+   "lp": "Invent and Simplify",
+   "note": "Respect necessary controls, but look for simpler ways."
+  },
+  {
+   "type": "likert",
+   "text": "I enjoy digging into data and details to find the root cause of a problem.",
+   "lean": "agree",
+   "lp": "Dive Deep",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "If I disagree with a decision, I usually keep quiet to keep the peace.",
+   "lean": "disagree",
+   "lp": "Have Backbone; Disagree and Commit",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "Once a decision is made, I commit to it fully, even if I argued against it.",
+   "lean": "agree",
+   "lp": "Disagree and Commit",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "I like setting ambitious goals, even if I might not fully reach them.",
+   "lean": "agree",
+   "lp": "Think Big",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "I am comfortable making decisions with incomplete information.",
+   "lean": "agree",
+   "lp": "Bias for Action",
+   "note": "Calculated risk, not recklessness."
+  },
+  {
+   "type": "likert",
+   "text": "I'd rather admit a mistake early than try to fix it quietly first.",
+   "lean": "agree",
+   "lp": "Earn Trust",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "I learn new technologies even when my current work doesn't require it.",
+   "lean": "agree",
+   "lp": "Learn and Be Curious",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "I hold my work to a higher standard than others expect of me.",
+   "lean": "agree",
+   "lp": "Insist on the Highest Standards",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "If a task needs more resources, I wait until I get them before starting.",
+   "lean": "disagree",
+   "lp": "Frugality · Bias for Action",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "I get satisfaction from helping teammates grow.",
+   "lean": "agree",
+   "lp": "Hire and Develop the Best",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "When results look good, I don't need to look at the details.",
+   "lean": "disagree",
+   "lp": "Dive Deep",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "I prefer clearly defined tasks over ambiguous ones.",
+   "lean": "disagree",
+   "lp": "Navigating ambiguity (named in the OA email)",
+   "note": "It's fine to like clarity. The signal is whether you can make progress without it."
+  },
+  {
+   "type": "likert",
+   "text": "I consider the long-term impact of decisions, even if it slows me down a little now.",
+   "lean": "agree",
+   "lp": "Ownership",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "Meeting a deadline matters more than the quality of what is delivered.",
+   "lean": "disagree",
+   "lp": "Deliver Results · Highest Standards",
+   "note": "Results with the right quality: cut scope rather than quality."
+  },
+  {
+   "type": "likert",
+   "text": "I actively look for opinions that challenge my own.",
+   "lean": "agree",
+   "lp": "Are Right, A Lot",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "I avoid giving teammates critical feedback.",
+   "lean": "disagree",
+   "lp": "Earn Trust",
+   "note": "Be candid and respectful."
+  },
+  {
+   "type": "choice",
+   "a": "I focus on what our competitors are doing.",
+   "b": "I focus on what our customers need.",
+   "lean": "b",
+   "lp": "Customer Obsession",
+   "note": ""
+  },
+  {
+   "type": "choice",
+   "a": "I finish what I commit to, even when it gets hard.",
+   "b": "I switch commitments quickly when something more interesting comes along.",
+   "lean": "a",
+   "lp": "Deliver Results · Ownership",
+   "note": ""
+  },
+  {
+   "type": "choice",
+   "a": "I simplify processes whenever I can.",
+   "b": "I add extra checks to every process to be safe.",
+   "lean": "a",
+   "lp": "Invent and Simplify",
+   "note": "Keep the checks that matter."
+  },
+  {
+   "type": "choice",
+   "a": "I think about how my work affects people outside my team.",
+   "b": "I focus only on my own team's goals.",
+   "lean": "a",
+   "lp": "Success and Scale Bring Broad Responsibility",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "When I find a live security credential in the codebase, I report it immediately even if it isn't my code.",
+   "lean": "agree",
+   "lp": "Ownership · Success and Scale Bring Broad Responsibility",
+   "note": ""
+  },
+  {
+   "type": "likert",
+   "text": "I am comfortable approving a PR I cannot fully explain, as long as the tests pass.",
+   "lean": "disagree",
+   "lp": "Insist on the Highest Standards",
+   "note": ""
+  },
+  {
+   "type": "choice",
+   "a": "I start optimising as soon as I see code that looks slow.",
+   "b": "I measure and find the actual bottleneck before changing anything.",
+   "lean": "b",
+   "lp": "Dive Deep · Are Right, A Lot",
+   "note": ""
+  }
+ ]
+}

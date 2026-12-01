@@ -9,8 +9,9 @@ import { createAi } from "./ai.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PROJECT_ROOT = path.resolve(ROOT, "..");
+const IS_VERCEL = process.env.VERCEL === "1";
 const REPOS_DIR = path.join(ROOT, "repos");
-const WORK_DIR = path.join(ROOT, "workspace");
+const WORK_DIR = IS_VERCEL ? path.join(os.tmpdir(), "oa-prep-workspace") : path.join(ROOT, "workspace");
 const RUNNER = path.join(ROOT, "server", "runner.py");
 const handleAi = createAi(PROJECT_ROOT);
 
@@ -51,6 +52,8 @@ function send(res, status, body) {
 }
 
 async function readJson(req) {
+  if (req.body && typeof req.body === "object") return req.body;
+  if (typeof req.body === "string") return req.body ? JSON.parse(req.body) : {};
   const chunks = [];
   for await (const c of req) chunks.push(c);
   const raw = Buffer.concat(chunks).toString("utf8");
@@ -187,6 +190,15 @@ async function parseJest(file, work) {
 }
 
 export async function handleApi(req, res) {
+  const origin = process.env.ALLOWED_ORIGIN || "*";
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    res.end();
+    return true;
+  }
   const url = new URL(req.url, "http://localhost");
   const parts = url.pathname.split("/").filter(Boolean); // ["api", ...]
   if (parts[0] !== "api") return false;

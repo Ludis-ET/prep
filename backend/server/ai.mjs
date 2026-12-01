@@ -81,12 +81,21 @@ export function createAi(root) {
   const CONFIG = path.join(root, ".ai-config.json");
 
   async function readConfig() {
-    try { return JSON.parse(await fs.readFile(CONFIG, "utf8")); } catch { return {}; }
+    let fileCfg = {};
+    try { fileCfg = JSON.parse(await fs.readFile(CONFIG, "utf8")); } catch { /* ignore */ }
+    return {
+      provider: process.env.AI_PROVIDER || fileCfg.provider || "",
+      model: process.env.AI_MODEL || fileCfg.model || "",
+      apiKey: process.env.AI_API_KEY || fileCfg.apiKey || "",
+    };
   }
 
   async function writeConfig(cfg) {
-    await fs.writeFile(CONFIG, JSON.stringify(cfg, null, 2), { mode: 0o600 });
-    await fs.chmod(CONFIG, 0o600).catch(() => {});
+    if (process.env.VERCEL === "1") return;
+    try {
+      await fs.writeFile(CONFIG, JSON.stringify(cfg, null, 2), { mode: 0o600 });
+      await fs.chmod(CONFIG, 0o600).catch(() => {});
+    } catch { /* read-only fs */ }
   }
 
   function publicConfig(cfg) {

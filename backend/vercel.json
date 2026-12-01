@@ -1,0 +1,11 @@
+{
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.mjs" },
+    { "source": "/", "destination": "/api/index.mjs" }
+  ],
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "repos/**,server/**"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+.venv
+node_modules
+workspace
+tools
+.ai-config.json
+.env
+.env.local
+.env.*.local
+__pycache__
+*.pyc
+db.sqlite3

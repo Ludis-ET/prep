@@ -91,11 +91,11 @@ export function createAi(root) {
   }
 
   async function writeConfig(cfg) {
-    if (process.env.VERCEL === "1") return;
-    try {
-      await fs.writeFile(CONFIG, JSON.stringify(cfg, null, 2), { mode: 0o600 });
-      await fs.chmod(CONFIG, 0o600).catch(() => {});
-    } catch { /* read-only fs */ }
+    if (process.env.VERCEL === "1") {
+      throw new Error("On Vercel, set AI_PROVIDER, AI_MODEL, and AI_API_KEY in your backend project's Environment Variables and redeploy.");
+    }
+    await fs.writeFile(CONFIG, JSON.stringify(cfg, null, 2), { mode: 0o600 });
+    await fs.chmod(CONFIG, 0o600).catch(() => {});
   }
 
   function publicConfig(cfg) {

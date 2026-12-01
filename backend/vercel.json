@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/api/health", "destination": "/api/python_exec.py" },
+    { "source": "/api/python/(.*)", "destination": "/api/python_exec.py" },
     { "source": "/api/(.*)", "destination": "/api/index.mjs" },
     { "source": "/", "destination": "/api/index.mjs" }
   ],
